@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>短视频推荐流量与关注转化</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17242d;
+      --muted: #52616c;
+      --border: #e2e9eb;
+      --page: #f5f8f8;
+      --surface: #fff;
+      --before: #7d8ba7;
+      --after: #007b6d;
+      --after-light: #dcf4ef;
+      --warning: #925317;
+      --mix: #7558a7;
+      font-family: 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.55; }
+    main { max-width: 1170px; margin: 0 auto; padding: 33px 25px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.3; letter-spacing: -.03em; }
+    h2 { font-size: 17px; }
+    .muted, .source, .chart-detail { color: var(--muted); }
+    .page-head { border-bottom: 1px solid var(--border); padding: 0 0 16px; margin-bottom: 15px; }
+    .page-head p { margin-top: 7px; font-size: 13px; }
+    .kpis, .row { display: grid; gap: 12px; margin-top: 12px; }
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 17px; }
+    .kpi-label { color: var(--muted); margin: 0 0 7px; font-size: 13px; }
+    .metrics { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+    .metric-now { font-weight: 700; font-size: clamp(23px, 3.4vw, 30px); font-variant-numeric: tabular-nums; }
+    .metric-before { font-size: 12px; white-space: nowrap; color: var(--muted); }
+    .change { font-weight: 700; font-size: 13px; margin-top: 3px; }
+    .up { color: var(--after); }
+    .down { color: var(--warning); }
+    .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }
+    .switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
+    .switch button, select { font: inherit; color: inherit; padding: 4px 9px; border: 0; border-radius: 5px; background: var(--surface); cursor: pointer; }
+    .switch button[aria-pressed='true'] { background: var(--after-light); color: #00574d; font-weight: 700; }
+    select { border: 1px solid var(--border); }
+    button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--mix); outline-offset: 2px; }
+    .legend { display: flex; flex-wrap: wrap; column-gap: 14px; font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+    .before { background: var(--before); }
+    .after { background: var(--after); }
+    .chart { height: 156px; display: grid; grid-template-columns: 35px 1fr; column-gap: 6px; }
+    .axis { position: relative; font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .tick { position: absolute; right: 0; transform: translateY(50%); }
+    .plot { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 100%; border-bottom: 1px solid var(--border); background: repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), var(--border) calc(25% - 1px), var(--border) 25%); }
+    .pair { display: flex; align-items: flex-end; justify-content: center; gap: 4px; position: relative; }
+    .bar { position: relative; border: 0; min-height: 2px; width: 31%; max-width: 23px; padding: 0; border-radius: 3px 3px 0 0; cursor: pointer; }
+    .bar:hover, .bar[aria-pressed='true'] { filter: brightness(.79); }
+    .weekdays { margin: 3px 0 0 41px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); text-align: center; font-size: 11px; color: var(--muted); }
+    .chart-detail { min-height: 38px; font-size: 12px; margin-top: 5px; }
+    .impact-intro { color: var(--muted); font-size: 13px; margin-bottom: 13px; }
+    .impact-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; margin-top: 9px; }
+    .impact-row strong { font-variant-numeric: tabular-nums; }
+    .track { grid-column: 1 / -1; height: 8px; border-radius: 999px; background: var(--page); }
+    .track span { display: block; height: 100%; border-radius: inherit; min-width: 2px; }
+    .impact-mix { background: var(--mix); }
+    .impact-within { background: var(--after); }
+    .callout { margin-top: 12px; padding: 9px 11px; background: #eef6f4; border-left: 3px solid var(--after); border-radius: 3px; font-size: 13px; }
+    .report-section { margin-top: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; font-variant-numeric: tabular-nums; }
+    th { background: #f2f6f6; color: var(--muted); font-weight: 600; }
+    td, th { padding: 8px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .numeric { text-align: right; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); }
+    .definition { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    details summary { cursor: pointer; font-weight: 700; }
+    details p, details .table-wrap { margin-top: 8px; }
+    .source { font-size: 12px; margin: 12px 0 0; overflow-wrap: anywhere; }
+    a { color: #00665a; text-underline-offset: 2px; }
+    @media (max-width: 760px) {
+      .row { grid-template-columns: 1fr; }
+      main { padding: 20px 15px; }
+    }
+    @media (max-width: 425px) {
+      .kpis { gap: 6px; }
+      .kpis .card { padding: 8px; }
+      .metric-now { font-size: 19px; }
+      .metric-before, .change { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <h1>短视频推荐流量与关注转化</h1>
+    <p class="muted">KuaiRand-Pure 常规推荐样本 · 场景 1 · 2022 年 4 月 10–14 日与 17–21 日</p>
+  </header>
+
+  <div class="kpis" id="kpis" aria-label="两期指标对比"></div>
+
+  <div class="row">
+    <section class="card" aria-labelledby="daily-title">
+      <div class="section-head">
+        <h2 id="daily-title">同星期对比</h2>
+        <div class="switch" aria-label="时间图指标">
+          <button type="button" id="rate-mode" aria-pressed="true">每千次关注</button>
+          <button type="button" id="exposures-mode" aria-pressed="false">曝光</button>
+        </div>
+      </div>
+      <div class="legend"><span><i class="dot before"></i>4 月 10–14 日</span><span><i class="dot after"></i>4 月 17–21 日</span></div>
+      <div class="chart"><div class="axis" id="axis" aria-hidden="true"></div><div class="plot" id="plot"></div></div>
+      <div class="weekdays" id="weekdays" aria-hidden="true"></div>
+      <p class="chart-detail" id="chart-detail" aria-live="polite">选择一根柱子查看该日曝光和关注。</p>
+    </section>
+
+    <section class="card" aria-labelledby="impact-title">
+      <div class="section-head"><h2 id="impact-title">每千次关注变化拆解</h2></div>
+      <p class="impact-intro" id="impact-intro"></p>
+      <div id="impact"></div>
+      <p class="callout" id="top-impact"></p>
+    </section>
+  </div>
+
+  <section class="card report-section" aria-labelledby="segment-title">
+    <div class="section-head">
+      <h2 id="segment-title">分组贡献明细</h2>
+      <div class="controls">
+        <label>用户分组 <select id="activity">
+          <option value="all">全部</option><option value="高活跃">高活跃</option>
+          <option value="中活跃">中活跃</option><option value="其他">其他</option>
+        </select></label>
+        <label>排序 <select id="sorting">
+          <option value="contribution">贡献绝对值</option><option value="exposures">后期曝光量</option>
+        </select></label>
+      </div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">活跃度</th><th scope="col">视频时长</th><th scope="col" class="numeric">曝光前 → 后</th><th scope="col" class="numeric">每千次关注前 → 后</th><th scope="col" class="numeric">曝光分配贡献</th><th scope="col" class="numeric">组内效率贡献</th><th scope="col" class="numeric">合计贡献</th></tr></thead>
+      <tbody id="segments"></tbody>
+    </table></div>
+    <p class="definition">贡献单位为次 / 千次曝光。高活跃组包含原始的高活跃与全活跃标签。分组筛选仅作用于本表。</p>
+  </section>
+
+  <details class="card report-section">
+    <summary>数据核对与口径复核</summary>
+    <p class="muted" id="checks"></p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">复核口径</th><th scope="col" class="numeric">前期每千次关注</th><th scope="col" class="numeric">后期每千次关注</th><th scope="col" class="numeric">变化</th></tr></thead>
+      <tbody id="sensitivity"></tbody>
+    </table></div>
+  </details>
+
+  <p class="source">每千次关注 = 1,000 × 关注次数 ÷ 曝光记录数。该比较描述公开样本的两期变化。数据源 <a href="https://zenodo.org/records/10439422">KuaiRand 公开归档</a></p>
+</main>
+
+<script id="analysis-data" type="application/json">{"period_metrics":[{"period":1,"exposures":595739,"users":23548,"follows":659,"follows_per_1000":1.106189119731963,"long_view_pct":38.864838461138184,"profile_enter_pct":2.98654276453279},{"period":2,"exposures":94805,"users":19716,"follows":148,"follows_per_1000":1.5610990981488317,"long_view_pct":38.745846738041244,"profile_enter_pct":2.3701281577975846}],"daily_metrics":[{"period":1,"date":20220410,"exposures":162396,"follows":147,"follows_per_1000":0.9051947092292913},{"period":1,"date":20220411,"exposures":199046,"follows":227,"follows_per_1000":1.1404398983149624},{"period":1,"date":20220412,"exposures":116669,"follows":122,"follows_per_1000":1.0456933718468489},{"period":1,"date":20220413,"exposures":67142,"follows":85,"follows_per_1000":1.2659736081737214},{"period":1,"date":20220414,"exposures":50486,"follows":78,"follows_per_1000":1.544982767499901},{"period":2,"date":20220417,"exposures":32805,"follows":46,"follows_per_1000":1.4022252705380278},{"period":2,"date":20220418,"exposures":17981,"follows":31,"follows_per_1000":1.7240420443801792},{"period":2,"date":20220419,"exposures":14704,"follows":25,"follows_per_1000":1.7002176278563657},{"period":2,"date":20220420,"exposures":14813,"follows":22,"follows_per_1000":1.4851819347870114},{"period":2,"date":20220421,"exposures":14502,"follows":24,"follows_per_1000":1.6549441456350849}],"contributions":[{"activity":"高活跃","duration_band":"60秒及以上","exposures_before":323653,"exposures_after":49028,"follows_before":389,"follows_after":76,"share_before":0.5432798591329424,"share_after":0.5171457201624386,"rate_before":1.201904508841259,"rate_after":1.5501346169535775,"long_view_before":40.80790229041597,"long_view_after":38.45761605613119,"profile_before":3.525071604465276,"profile_after":2.759647548339724,"mix_contribution":-0.03141073946333253,"within_contribution":0.1800857100419888,"total_contribution":0.14867497057865628},{"activity":"高活跃","duration_band":"15–\u003c30秒","exposures_before":87757,"exposures_after":12383,"follows_before":61,"follows_after":18,"share_before":0.14730779754221227,"share_after":0.13061547386741207,"rate_before":0.6951012454846907,"rate_after":1.4536057498182993,"long_view_before":33.69303873195301,"long_view_after":35.241863845594764,"profile_before":1.9918638968971134,"profile_after":1.6958733747880157,"mix_contribution":-0.011602854976387205,"within_contribution":0.0990724252641008,"total_contribution":0.0874695702877136},{"activity":"中活跃","duration_band":"60秒及以上","exposures_before":9965,"exposures_after":2689,"follows_before":22,"follows_after":11,"share_before":0.016727123790787578,"share_after":0.028363482938663573,"rate_before":2.207727044656297,"rate_after":4.090740052063964,"long_view_before":47.787255393878574,"long_view_after":46.783190777240605,"profile_before":4.164576016056197,"profile_after":3.3469691335068803,"mix_contribution":0.025689904792099538,"within_contribution":0.053408807308888945,"total_contribution":0.07909871210098848},{"activity":"高活跃","duration_band":"30–\u003c60秒","exposures_before":82637,"exposures_after":13299,"follows_before":91,"follows_after":20,"share_before":0.138713429874492,"share_after":0.1402774115289278,"rate_before":1.1012016409114562,"rate_after":1.5038724716144072,"long_view_before":38.228638503333855,"long_view_after":40.63463418302128,"profile_before":2.6368333797209482,"profile_after":1.9324761260245131,"mix_contribution":0.0017222591642201206,"within_contribution":0.05648562182921307,"total_contribution":0.05820788099343319},{"activity":"高活跃","duration_band":"0–\u003c15秒","exposures_before":69294,"exposures_after":12172,"follows_before":71,"follows_after":15,"share_before":0.11631603772793118,"share_after":0.12838985285586202,"rate_before":1.0246197361964962,"rate_after":1.2323365100230037,"long_view_before":34.91211360290934,"long_view_after":36.92901741702268,"profile_before":1.95110687794037,"profile_after":1.6924088070982581,"mix_contribution":0.012371069271265757,"within_contribution":0.026668726027279675,"total_contribution":0.039039795298545434},{"activity":"其他","duration_band":"60秒及以上","exposures_before":7870,"exposures_after":1409,"follows_before":12,"follows_after":4,"share_before":0.013210483114249697,"share_after":0.014862085333052054,"rate_before":1.5247776365946633,"rate_after":2.8388928317956,"long_view_before":43.710292249047015,"long_view_after":44.712562100780694,"profile_before":4.180432020330368,"profile_after":2.69694819020582,"mix_contribution":0.0025183261277799593,"within_contribution":0.019530492168536678,"total_contribution":0.022048818296316636},{"activity":"中活跃","duration_band":"0–\u003c15秒","exposures_before":2302,"exposures_after":800,"follows_before":0,"follows_after":1,"share_before":0.0038641082756039136,"share_after":0.008438373503507198,"rate_before":0.0,"rate_after":1.25,"long_view_before":38.40139009556907,"long_view_after":45.25,"profile_before":2.3023457862728063,"profile_after":2.625,"mix_contribution":0.0,"within_contribution":0.010547966879383999,"total_contribution":0.010547966879383999},{"activity":"其他","duration_band":"0–\u003c15秒","exposures_before":1890,"exposures_after":374,"follows_before":1,"follows_after":1,"share_before":0.003172530252342049,"share_after":0.0039449396128896155,"rate_before":0.5291005291005291,"rate_after":2.6737967914438503,"long_view_before":37.354497354497354,"long_view_after":39.57219251336899,"profile_before":2.1693121693121693,"profile_after":1.3368983957219251,"mix_contribution":0.0004086822013479188,"within_contribution":0.008460697242934466,"total_contribution":0.008869379444282384},{"activity":"中活跃","duration_band":"15–\u003c30秒","exposures_before":2751,"exposures_after":822,"follows_before":3,"follows_after":1,"share_before":0.004617794033964538,"share_after":0.008670428774853647,"rate_before":1.0905125408942202,"rate_after":1.2165450121654502,"long_view_before":40.89422028353326,"long_view_after":45.49878345498784,"profile_before":2.5445292620865136,"profile_after":2.4330900243309004,"mix_contribution":0.004419449008603172,"within_contribution":0.0010927555654759878,"total_contribution":0.00551220457407916},{"activity":"其他","duration_band":"30–\u003c60秒","exposures_before":2223,"exposures_after":437,"follows_before":3,"follows_after":0,"share_before":0.003731499868230886,"share_after":0.004609461526290807,"rate_before":1.349527665317139,"rate_after":0.0,"long_view_before":42.10526315789473,"long_view_after":43.24942791762014,"profile_before":2.6090868196131356,"profile_after":2.059496567505721,"mix_contribution":0.00118483354663957,"within_contribution":-0.00622059585194441,"total_contribution":-0.00503576230530484},{"activity":"中活跃","duration_band":"30–\u003c60秒","exposures_before":3246,"exposures_after":1018,"follows_before":5,"follows_after":1,"share_before":0.0054486948143398365,"share_after":0.01073783028321291,"rate_before":1.5403573629081948,"rate_after":0.9823182711198428,"long_view_before":44.88601355514479,"long_view_after":49.80353634577603,"profile_before":2.895871842267406,"profile_after":3.143418467583497,"mix_contribution":0.008147158762897526,"within_contribution":-0.005992129059021595,"total_contribution":0.0021550297038759316},{"activity":"其他","duration_band":"15–\u003c30秒","exposures_before":2151,"exposures_after":374,"follows_before":1,"follows_after":0,"share_before":0.00361064157290357,"share_after":0.0039449396128896155,"rate_before":0.46490004649000466,"rate_after":0.0,"long_view_before":37.006043700604366,"long_view_after":39.3048128342246,"profile_before":2.0455602045560206,"profile_after":1.6042780748663104,"mix_contribution":0.00015541517433103,"within_contribution":-0.0018340026094326432,"total_contribution":-0.0016785874351016132}],"sensitivity":[{"scope":"两期都出现的用户","period":1,"exposures":540690,"follows":587,"follows_per_1000":1.0856498178253713},{"scope":"两期都出现的用户","period":2,"exposures":90627,"follows":133,"follows_per_1000":1.4675538195019144},{"scope":"加回无有效时长记录","period":1,"exposures":610121,"follows":668,"follows_per_1000":1.0948647891156016},{"scope":"加回无有效时长记录","period":2,"exposures":96424,"follows":150,"follows_per_1000":1.555629303907741}],"source_quality":[{"raw_records":1141112,"distinct_records":1125503,"user_rows":27285,"exact_duplicates":15609}],"scope_quality":[{"scoped_before_dedup":706545,"scoped_after_dedup":706545,"invalid_duration":16001,"invalid_feedback":0}],"join_quality":[{"before_join":690544,"after_join":690544,"missing_user":0}],"hour_coverage":[{"date":20220409,"observed_hours":12,"first_hour":12,"last_hour":23},{"date":20220410,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220411,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220412,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220413,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220414,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220415,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220416,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220417,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220418,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220419,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220420,"observed_hours":24,"first_hour":0,"last_hour":23},{"date":20220421,"observed_hours":24,"first_hour":0,"last_hour":23}],"mix":0.013603503609464855,"within":0.44130647480740387,"change":0.45490997841686864}</script>
+<script>
+  const data = JSON.parse(document.getElementById('analysis-data').textContent);
+  const element = (id) => document.getElementById(id);
+  const count = (value) => value.toLocaleString('en-US');
+  const rate = (value) => value.toFixed(3);
+  const signed = (value, decimals = 3) => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(decimals)}`;
+  const dateLabel = (value) => String(value).slice(4, 6) + '-' + String(value).slice(6);
+  const [before, after] = data.period_metrics;
+
+  const kpis = [
+    { label: '曝光次数', key: 'exposures', format: count, delta: signed((after.exposures / before.exposures - 1) * 100, 1) + '%' },
+    { label: '关注次数', key: 'follows', format: count, delta: signed((after.follows / before.follows - 1) * 100, 1) + '%' },
+    { label: '每千次曝光关注', key: 'follows_per_1000', format: rate, delta: signed(data.change) + ' 次 / 千次曝光' },
+  ];
+  for (const metric of kpis) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const direction = after[metric.key] >= before[metric.key] ? 'up' : 'down';
+    card.innerHTML = `<div class="kpi-label">${metric.label}</div><div class="metrics"><strong class="metric-now">${metric.format(after[metric.key])}</strong><span class="metric-before">前期 ${metric.format(before[metric.key])}</span></div><div class="change ${direction}">${metric.delta}</div>`;
+    element('kpis').append(card);
+  }
+
+  element('impact-intro').textContent = `${rate(before.follows_per_1000)} → ${rate(after.follows_per_1000)}，净变化 ${signed(data.change)} 次 / 千次曝光。`;
+  const contributions = [
+    { label: '曝光分配变化', value: data.mix, style: 'impact-mix' },
+    { label: '同组关注效率变化', value: data.within, style: 'impact-within' },
+  ];
+  const largestComponent = Math.max(...contributions.map((item) => Math.abs(item.value)));
+  for (const contribution of contributions) {
+    const row = document.createElement('div');
+    row.className = 'impact-row';
+    row.innerHTML = `<span>${contribution.label}</span><strong>${signed(contribution.value)}</strong><div class="track" aria-hidden="true"><span class="${contribution.style}" style="width:${100 * Math.abs(contribution.value) / largestComponent}%"></span></div>`;
+    element('impact').append(row);
+  }
+
+  const topSegment = data.contributions[0];
+  element('top-impact').textContent = `${topSegment.activity}用户 × ${topSegment.duration_band}视频贡献 ${signed(topSegment.total_contribution)}，组内每千次关注由 ${rate(topSegment.rate_before)} 变为 ${rate(topSegment.rate_after)}。`;
+
+  const weekDays = ['周日', '周一', '周二', '周三', '周四'];
+  for (const day of weekDays) {
+    const label = document.createElement('span');
+    label.textContent = day;
+    element('weekdays').append(label);
+  }
+
+  function drawDaily(mode) {
+    const byPeriod = [data.daily_metrics.filter((row) => row.period === 1), data.daily_metrics.filter((row) => row.period === 2)];
+    const rateMode = mode === 'follows_per_1000';
+    const maxValue = Math.max(...data.daily_metrics.map((row) => row[mode]));
+    const step = rateMode ? 0.5 : 50000;
+    const ceiling = 4 * Math.ceil(maxValue / (4 * step)) * step;
+    element('rate-mode').setAttribute('aria-pressed', String(rateMode));
+    element('exposures-mode').setAttribute('aria-pressed', String(!rateMode));
+    element('axis').replaceChildren();
+    element('plot').replaceChildren();
+    element('chart-detail').textContent = '选择一根柱子查看该日曝光和关注。';
+
+    for (let tick = 0; tick <= 4; tick++) {
+      const node = document.createElement('span');
+      const value = tick * ceiling / 4;
+      node.className = 'tick';
+      node.style.bottom = `${25 * tick}%`;
+      node.textContent = rateMode ? value.toFixed(1) : (value ? `${value / 1000}k` : '0');
+      element('axis').append(node);
+    }
+
+    for (let index = 0; index < weekDays.length; index++) {
+      const pair = document.createElement('div');
+      pair.className = 'pair';
+      for (const rows of byPeriod) {
+        const row = rows[index];
+        const button = document.createElement('button');
+        const detail = `${dateLabel(row.date)} ${weekDays[index]} · ${count(row.exposures)} 次曝光 · ${count(row.follows)} 次关注 · 每千次 ${rate(row.follows_per_1000)}`;
+        button.type = 'button';
+        button.className = row.period === 1 ? 'bar before' : 'bar after';
+        button.style.height = `${100 * row[mode] / ceiling}%`;
+        button.title = detail;
+        button.setAttribute('aria-label', detail);
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => {
+          const pressed = element('plot').querySelector('[aria-pressed="true"]');
+          if (pressed) pressed.setAttribute('aria-pressed', 'false');
+          button.setAttribute('aria-pressed', 'true');
+          element('chart-detail').textContent = detail;
+        });
+        pair.append(button);
+      }
+      element('plot').append(pair);
+    }
+  }
+
+  function addTableRow(target, values, numericFrom) {
+    const row = document.createElement('tr');
+    for (const [index, value] of values.entries()) {
+      const cell = document.createElement('td');
+      if (index >= numericFrom) cell.className = 'numeric';
+      cell.textContent = value;
+      row.append(cell);
+    }
+    element(target).append(row);
+  }
+
+  function showSegments() {
+    const activity = element('activity').value;
+    const sorting = element('sorting').value;
+    const selected = data.contributions.filter((row) => activity === 'all' || row.activity === activity);
+    if (sorting === 'exposures') selected.sort((left, right) => right.exposures_after - left.exposures_after);
+    element('segments').replaceChildren();
+    for (const row of selected) {
+      addTableRow('segments', [
+        row.activity, row.duration_band, `${count(row.exposures_before)} → ${count(row.exposures_after)}`,
+        `${rate(row.rate_before)} → ${rate(row.rate_after)}`, signed(row.mix_contribution),
+        signed(row.within_contribution), signed(row.total_contribution),
+      ], 2);
+    }
+  }
+
+  const source = data.source_quality[0];
+  const scope = data.scope_quality[0];
+  const join = data.join_quality[0];
+  element('checks').textContent = `源日志 ${count(source.raw_records)} 行，含 ${count(source.exact_duplicates)} 行完全重复。场景 1 的 4 月 9 日只有 12 个小时的数据。日期对齐后，两期入选 ${count(scope.scoped_before_dedup)} 行，筛除 ${count(scope.invalid_duration)} 行无有效时长记录。关联用户前后均为 ${count(join.after_join)} 行。`;
+  for (const label of new Set(data.sensitivity.map((row) => row.scope))) {
+    const [early, late] = data.sensitivity.filter((row) => row.scope === label);
+    addTableRow('sensitivity', [label, rate(early.follows_per_1000), rate(late.follows_per_1000), signed(late.follows_per_1000 - early.follows_per_1000)], 1);
+  }
+
+  element('rate-mode').addEventListener('click', () => drawDaily('follows_per_1000'));
+  element('exposures-mode').addEventListener('click', () => drawDaily('exposures'));
+  element('activity').addEventListener('change', showSegments);
+  element('sorting').addEventListener('change', showSegments);
+  drawDaily('follows_per_1000');
+  showSegments();
+</script>
+</body>
+</html>
